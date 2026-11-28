@@ -12,10 +12,10 @@ if (error && error.code !== 'ENOENT') {
 
 const read = (name) => process.env[name]?.trim() || undefined;
 
-function integer(name, fallback, max) {
+function integer(name, fallback, max, min = 1) {
   const value = read(name) ?? String(fallback);
-  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max) {
-    throw new Error(`${name} must be an integer from 1 to ${max}.`);
+  if (!/^\d+$/.test(value) || Number(value) < min || Number(value) > max) {
+    throw new Error(`${name} must be an integer from ${min} to ${max}.`);
   }
   return Number(value);
 }
@@ -41,7 +41,8 @@ export const env = {
   AWS_REGION: read('AWS_REGION'),
   S3_BUCKET_NAME: read('S3_BUCKET_NAME'),
   S3_INCOMING_PREFIX: read('S3_INCOMING_PREFIX') ?? 'incoming/',
-  S3_ANALYSIS_PREFIX: read('S3_ANALYSIS_PREFIX') ?? 'analysis/',
+  S3_ANALYSIS_PREFIX: read('S3_ANALYSIS_PREFIX') ?? 'analytics/',
+  analyticsCacheTtl: integer('ANALYTICS_CACHE_TTL_SECONDS', 30, 3600, 0) * 1000,
   STATE_MACHINE_ARN: /^arn:[\w-]+:states:[\w-]+:\d{12}:stateMachine:[^\s:]+(?::[^\s:]+)?$/.test(stateMachineArn ?? '')
     ? stateMachineArn
     : undefined,

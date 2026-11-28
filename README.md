@@ -19,7 +19,7 @@
 
 เว็บ PM2.5 & Weather Analytics ใช้ React 19, Vite 7, Tailwind CSS 4, React Router, Axios, Lucide React และ Recharts ส่วน Backend ใช้ Express 5, dotenv และ AWS SDK v3 ทั้งสองส่วนใช้ JavaScript และจัดการ dependencies ผ่าน npm Workspaces โดยมี lockfile เดียวที่ root
 
-ใน Development เบราว์เซอร์เรียก `/api` ผ่าน Vite Proxy ไปยัง Express ส่วน Production ให้ Express เสิร์ฟทั้ง REST API และ React SPA จากพอร์ตเดียวกัน เมื่อเชื่อม AWS ในขั้นถัดไป Express จะอ่าน Analytics JSON จาก S3, ลงนาม URL สำหรับอัปโหลด Excel เข้า S3 โดยตรง และอ่านสถานะการประมวลผลจาก Step Functions
+ใน Development เบราว์เซอร์เรียก `/api` ผ่าน Vite Proxy ไปยัง Express ส่วน Production ให้ Express เสิร์ฟทั้ง REST API และ React SPA จากพอร์ตเดียวกัน Dashboard อ่านผลที่ `analysis_batch` ประมวลผลไว้ผ่าน S3 `GetObject` ที่ฝั่ง Express รายละเอียดการเผยแพร่และการแปลงฟิลด์อยู่ใน [Analytics Data Contract](docs/analytics-data-contract.md)
 
 ```text
 .
@@ -33,6 +33,7 @@
 │   │   ├── config/          # Root .env และ AWS clients
 │   │   ├── controllers/
 │   │   ├── routes/
+│   │   ├── services/        # S3 JSON, schema adapters และ cache
 │   │   ├── middlewares/
 │   │   ├── app.js
 │   │   └── server.js
@@ -88,13 +89,14 @@ npm run dev
 | `PORT`, `FRONTEND_PORT` | พอร์ต Express และ Vite ค่าเริ่มต้น 3000 และ 5173 |
 | `AWS_REGION` | Region ของทรัพยากรจริง ค่า `us-east-1` ใน template เป็นตัวอย่าง |
 | `S3_BUCKET_NAME` | ชื่อ bucket จริง |
-| `S3_INCOMING_PREFIX`, `S3_ANALYSIS_PREFIX` | Prefix สำหรับไฟล์อัปโหลดและ Analytics JSON ให้ตรวจสอบค่าจริงกับทีม Pipeline ค่า `incoming/` และ `analysis/` เป็นตัวอย่าง |
+| `S3_INCOMING_PREFIX`, `S3_ANALYSIS_PREFIX` | Prefix สำหรับไฟล์อัปโหลดและ Analytics JSON ตาม AWS จริง ค่าเริ่มต้นของ publisher สำหรับ Analytics คือ `analytics/` |
+| `ANALYTICS_CACHE_TTL_SECONDS` | อายุ cache ฝั่ง Express ค่าเริ่มต้น 30 วินาที ช่วง 0–3600 ใช้ 0 เพื่อปิดการเก็บข้าม request |
 | `STATE_MACHINE_ARN` | ARN ของ Step Functions state machine จริง |
 | `PRESIGNED_URL_EXPIRATION` | อายุ URL เป็นวินาที ค่าเริ่มต้น 300 ช่วงที่รับ 1–604800 วินาที อายุของ temporary credentials อาจทำให้ URL หมดอายุเร็วกว่านั้น |
 | `AWS_PROFILE` | ชื่อ profile ที่ตั้งไว้ผ่าน AWS CLI |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | ทางเลือกสำหรับใช้ credentials จาก environment ให้กรอก key ทั้งคู่และ session token เมื่อใช้ temporary credentials |
 
-ก่อนเชื่อม AWS ให้ตั้งค่า Region, bucket, prefixes และ state machine ตามระบบจริง Backend ใช้ [AWS SDK v3 default credential provider chain](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/setting-credentials-node.html) ตั้ง `AWS_PROFILE` และเว้น key/token ไว้เมื่อใช้ CLI profile หรือเว้น profile ไว้เมื่อใช้ชุด key/token หาก temporary credentials หมดอายุ ให้ต่ออายุ session หรือเปลี่ยนชุด credentials และเริ่ม Backend ใหม่หากแก้ `.env`
+สำหรับ Analytics ให้ตั้ง `AWS_REGION`, `S3_BUCKET_NAME` และ `S3_ANALYSIS_PREFIX` ให้ตรงจุดเผยแพร่จริง หาก `.env` ที่มีอยู่ใช้ `analysis/` ให้ตรวจ Prefix ใน AWS และแก้เป็น `analytics/` หากระบบใช้ค่าเริ่มต้นของ publisher Backend ใช้ [AWS SDK v3 default credential provider chain](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/setting-credentials-node.html) ตั้ง `AWS_PROFILE` และเว้น key/token ไว้เมื่อใช้ CLI profile หรือเว้น profile ไว้เมื่อใช้ชุด key/token หาก temporary credentials หมดอายุ ให้ต่ออายุ session หรือเปลี่ยนชุด credentials และเริ่ม Backend ใหม่หากแก้ `.env`
 
 ### Production Build
 
@@ -109,25 +111,38 @@ npm start
 
 | Method | Endpoint | สถานะ |
 |---|---|---|
-| GET | `/api/health` | 200 ตรวจสอบ Express และแสดงสถานะใน Dashboard |
-| GET | `/api/analytics/summary` | 501 รอเชื่อมข้อมูล KPI |
-| GET | `/api/analytics/monthly` | 501 รอเชื่อมแนวโน้มรายเดือน |
-| GET | `/api/analytics/stations` | 501 รอเชื่อมข้อมูลสถานี |
-| GET | `/api/analytics/weather` | 501 รอเชื่อมข้อมูลสภาพอากาศ |
-| GET | `/api/analytics/correlation` | 501 รอเชื่อมข้อมูลความสัมพันธ์ |
-| GET | `/api/analytics/scatter` | 501 รอเชื่อมข้อมูลสำหรับ Scatter Plot |
+| GET | `/api/health` | ตรวจสอบ Express |
+| GET | `/api/analytics/summary` | KPI รวมทุกปี ช่วงวันที่ และจำนวนค่าที่ใช้คำนวณ |
+| GET | `/api/analytics/yearly` | แนวโน้ม PM2.5 รายเดือนตลอดช่วงข้อมูล |
+| GET | `/api/analytics/monthly?year=YYYY` | แนวโน้มรายเดือนของปีที่เลือก เริ่มที่ปีล่าสุดที่มี PM2.5 |
+| GET | `/api/analytics/stations?year=YYYY` | ค่า PM2.5 แยก station ID ของปีที่เลือก เริ่มที่ปีล่าสุดที่มีข้อมูลสถานี |
+| GET | `/api/analytics/weather` | ค่าเฉลี่ยรายเดือนของ PM2.5 และตัวแปรสภาพอากาศ |
+| GET | `/api/analytics/correlation` | Pearson r และจำนวนคู่ข้อมูลระดับ station-day |
+| GET | `/api/analytics/scatter?variable=temperature_2m_mean` | จุด PM2.5 และสภาพอากาศสำหรับตัวแปรที่เลือก |
+| GET | `/api/analytics/metadata` | ปีที่เผยแพร่ ปีที่มีข้อมูล station IDs ที่พบ และตัวแปรที่รองรับ ใช้ `?refresh=1` เพื่อตรวจ manifest ใหม่ |
 | POST | `/api/upload-url` | 501 รอสร้าง S3 presigned URL |
 | GET | `/api/pipeline/status/:batchId` | 501 รอติดตาม Step Functions execution |
 
-หน้า Dashboard และ Data Management พร้อมใช้งานในฐานะโครงเว็บ งานขั้นถัดไปคือยืนยัน S3 object keys และ schema จริงก่อนเพิ่ม service ที่ใช้ `GetObject` และสร้างกราฟด้วย Recharts ยืนยันรูปแบบไฟล์, ขนาด, object key, bucket CORS และ trigger prefix ก่อนเพิ่มการเซ็น URL และอัปโหลด Excel จากเบราว์เซอร์ จากนั้นยืนยันวิธีจับคู่ `batchId` กับ execution ARN ก่อนสร้าง service อ่านสถานะ Step Functions
+Dashboard ประกอบด้วย KPI 6 รายการ กราฟเส้น PM2.5 แบบรวมทุกปีและแยกปี กราฟสถานี กราฟเปรียบเทียบตัวแปรสภาพอากาศ กราฟ Pearson และ scatter plot แต่ละส่วนมีสถานะโหลด ข้อมูลว่าง และปุ่มลองใหม่ ปุ่ม Refresh Data ตรวจ manifest ใหม่และคงตัวเลือกเดิมที่ยังมีอยู่ ส่วน Data Management ยังแสดง placeholder สำหรับ Upload และ Pipeline Monitoring
+
+### ทดสอบ Analytics
+
+```bash
+node --test backend/test/analytics.test.js
+curl http://localhost:3000/api/analytics/metadata
+curl http://localhost:3000/api/analytics/summary
+curl "http://localhost:3000/api/analytics/scatter?variable=temperature_2m_mean"
+```
+
+ชุดทดสอบใช้ fixture เฉพาะใน test process ตรวจการอ่านข้อมูลผ่าน S3 client, query validation, การจัดการข้อผิดพลาด และ cache เรียก URL หลังตั้งค่า AWS เพื่อตรวจไฟล์จริง และเลือกค่า `year` จาก metadata
 
 ### ความปลอดภัยและการแก้ปัญหา
 
-- เก็บ `.env` และ AWS credentials ไว้ฝั่ง Backend อย่า commit ไฟล์นี้ ใช้ IAM permissions เฉพาะที่ต้องใช้ เช่น `s3:GetObject` สำหรับ analysis objects, `s3:PutObject` สำหรับ incoming objects และ `states:DescribeExecution` สำหรับ execution ที่เกี่ยวข้อง รักษา S3 bucket ให้เป็น private
+- เก็บ `.env` และ AWS credentials ไว้ฝั่ง Backend อย่า commit ไฟล์นี้ Analytics ใช้ `s3:GetObject` เฉพาะ manifest และ JSON ภายใต้ Prefix ที่กำหนด การตรวจรายการไฟล์ต้องมี `s3:ListBucket` ที่จำกัดเงื่อนไข `s3:prefix` เพิ่ม `kms:Decrypt` เฉพาะ key ที่ใช้หากไฟล์เข้ารหัสด้วย SSE-KMS รักษา S3 bucket ให้เป็น private
 - เว็บแอปยังไม่มีระบบยืนยันตัวตนและกำหนดสิทธิ์ เพิ่มทั้งสองส่วนก่อนเปิดใช้งานจริง Express และ Vite รับการเชื่อมต่อจาก loopback ในการตั้งค่าปัจจุบัน
 - หาก PowerShell บล็อก `npm.ps1` ให้ใช้ `npm.cmd` แทน `npm` ในคำสั่งข้างต้น หากติดตั้งไม่สำเร็จ ตรวจสอบ `node -v` ให้เป็น 24.x และตรวจสิทธิ์เข้าถึง npm Registry
-- หากพอร์ตถูกใช้งาน ให้เปลี่ยน `PORT` หรือ `FRONTEND_PORT` ใน root `.env` แล้วรันใหม่ หาก Dashboard แสดง Backend unavailable ให้ตรวจ Health Check บนพอร์ต Express จากนั้นตรวจ URL เดียวกันผ่านพอร์ต Vite
-- หาก Backend แจ้งว่า AWS setup ยังไม่ครบ ให้ตรวจชื่อค่าที่แจ้งใน console หากขึ้น 501 ข้อความนี้ระบุว่าเส้นทางยังอยู่ในขั้นเตรียมโครงสร้าง
+- หากพอร์ตถูกใช้งาน ให้เปลี่ยน `PORT` หรือ `FRONTEND_PORT` ใน root `.env` แล้วรันใหม่ หากหน้าเว็บเรียก API ไม่สำเร็จ ให้ตรวจ Health Check ทั้งบนพอร์ต Express และผ่าน Vite
+- Analytics ตอบ `400` เมื่อ query ไม่ถูกต้อง, `404` เมื่อยังไม่มีข้อมูล, `409` เมื่อไฟล์อยู่คนละรอบเผยแพร่, `502` เมื่อ S3 ปฏิเสธสิทธิ์หรือไฟล์เสีย, `503` เมื่อ configuration หรือ credentials ใช้ไม่ได้ และ `504` เมื่ออ่าน S3 หมดเวลา Upload และ Pipeline Status ยังคงตอบ `501`
 
 ## วิธีติดตั้งและ Deploy AWS Data Pipeline
 
