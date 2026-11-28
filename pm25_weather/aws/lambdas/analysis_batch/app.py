@@ -165,7 +165,9 @@ def handler(event, context):
         MAX_BY(CAST(lat AS double), date) FILTER (WHERE lat IS NOT NULL AND lon IS NOT NULL) AS lat,
         MAX_BY(CAST(lon AS double), date) FILTER (WHERE lat IS NOT NULL AND lon IS NOT NULL) AS lon,
         AVG(pm25) AS avg_pm25,
-        MAX(pm25) AS max_pm25, COUNT(pm25) AS sample_size
+        MAX(pm25) AS max_pm25, COUNT(pm25) AS sample_size,
+        AVG(temperature_2m_mean) AS avg_temperature,
+        AVG(relative_humidity_2m_mean) AS avg_humidity
         FROM {table} WHERE {year_filter} AND pm25 IS NOT NULL
         GROUP BY year, station_id ORDER BY year, avg_pm25 DESC''', bucket, context)
     for y in years:
@@ -178,7 +180,8 @@ def handler(event, context):
              {'year': int(y), 'unit': 'ug/m3', 'data': month_data})
         save(f'yearly/year={y}/station_summary.json',
              {'year': int(y), 'unit': 'ug/m3',
-              'data': [{k: r[k] for k in ('station_id', 'lat', 'lon', 'avg_pm25', 'max_pm25', 'sample_size')}
+              'data': [{k: r[k] for k in ('station_id', 'lat', 'lon', 'avg_pm25', 'max_pm25', 'sample_size',
+                                       'avg_temperature', 'avg_humidity')}
                        for r in stations if r['year'] == y]})
 
     weather_columns = [('pm25', 'avg_pm25')] + [(col, 'avg_' + col) for col, _, _ in WEATHER]

@@ -140,6 +140,13 @@ function stationRows(manifest, year) {
         pm25: row.avg_pm25,
         maxPm25: row.max_pm25,
         sampleSize: row.sample_size,
+        ...(Number.isFinite(row.lat) && Math.abs(row.lat) <= 90
+          && Number.isFinite(row.lon) && Math.abs(row.lon) <= 180 ? { lat: row.lat, lon: row.lon } : {}),
+        ...(count(row.total_records) ? { totalRecords: row.total_records } : {}),
+        ...(number(row.avg_temperature) ? { avgTemperature: row.avg_temperature } : {}),
+        ...(count(row.valid_temperature) ? { validTemperature: row.valid_temperature } : {}),
+        ...(number(row.avg_humidity) ? { avgHumidity: row.avg_humidity } : {}),
+        ...(count(row.valid_humidity) ? { validHumidity: row.valid_humidity } : {}),
       }))
       .sort((a, b) => (b.pm25 ?? -Infinity) - (a.pm25 ?? -Infinity) || a.stationId.localeCompare(b.stationId));
   });
@@ -218,6 +225,11 @@ export async function getMonthlyTrend(year) {
 
 export async function getStationAnalytics(year) {
   const manifest = await getManifest();
+  if (year === 'all') {
+    const items = await Promise.all(manifest.years.map(async year =>
+      (await stationRows(manifest, year)).map(row => ({ ...row, year }))));
+    return result(manifest, { year, unit: pm25Unit, items: items.flat() });
+  }
   if (year === undefined) {
     for (const candidate of manifest.years.toReversed()) {
       try {

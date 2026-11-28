@@ -10,19 +10,22 @@ const items = [
 ];
 const formatter = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 
-export default function KPIGrid({ state }) {
+export default function KPIGrid({ state, totalRecords }) {
   return (
     <section aria-label="Overall analytics metrics">
       <DataState state={state}>{({ metrics }) => (
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="dashboard-kpis">
           {items.map(([key, label, unit]) => (
-            <div key={key} className="rounded-xl border border-slate-200 border-t-teal-700 bg-white p-4 shadow-sm sm:p-5">
-              <dt className="text-sm font-semibold text-slate-600">{label}</dt>
-              <dd className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
-                {metrics[key] === null ? <span className="text-base font-medium text-slate-600">Unavailable</span> : (
-                  <>{formatter.format(metrics[key])}{unit && <span className="ml-2 text-sm font-medium text-slate-600">{unit}</span>}</>
-                )}
+            <div key={key} className="dashboard-kpi">
+              <dt>{label}</dt>
+              <dd className="dashboard-kpi-value">
+                {metrics[key] === null ? <span className="text-base">Unavailable</span> : formatter.format(metrics[key])}
               </dd>
+              {metrics[key] !== null && unit && <dd>{unit}</dd>}
+              {metrics[`${key}AnnualMean`] && <dd lang="th">เฉลี่ยจากค่าเฉลี่ยรายปี แต่ละปีมีน้ำหนักเท่ากัน</dd>}
+              {key === 'totalRecords' && Number.isFinite(totalRecords) && (
+                <dd lang="th">จากทั้งหมด {formatter.format(totalRecords)} แถว</dd>
+              )}
             </div>
           ))}
         </dl>

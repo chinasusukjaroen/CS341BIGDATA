@@ -48,11 +48,13 @@ export default function DataManagement() {
   };
 
   return (
-    <>
-      <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Data Management</h1>
-      <p className="mt-3 text-slate-600">Import and manage PM2.5 datasets.</p>
-      <div className="mt-7 max-w-4xl space-y-4">
-        <div role="tablist" aria-label="Ingestion method" className="flex flex-wrap gap-2">
+    <div className="data-management">
+      <header className="dashboard-hero">
+        <h1 className="dashboard-title">Data Management</h1>
+        <p className="dashboard-subtitle">Import and manage PM2.5 datasets.</p>
+      </header>
+      <div className="space-y-4">
+        <div role="tablist" aria-label="Ingestion method" className="dashboard-filter-bar">
           {tabs.map(([key, label]) => (
             <button key={key} ref={element => { tabButtons.current[key] = element; }} type="button" id={`tab-${key}`}
               role="tab" aria-controls={`panel-${key}`} aria-selected={mode === key} tabIndex={mode === key ? 0 : -1}
@@ -63,7 +65,7 @@ export default function DataManagement() {
                 setMode(next);
                 tabButtons.current[next]?.focus();
               }}
-              className={`rounded-lg px-4 py-2 text-sm font-semibold ${mode === key ? 'bg-teal-800 text-white' : 'border border-slate-300 bg-white text-slate-800'}`}>
+              className={`dashboard-action ${mode === key ? 'dashboard-active' : 'bg-slate-100 text-slate-800'}`}>
               {label}
             </button>
           ))}
@@ -83,6 +85,6 @@ export default function DataManagement() {
           document.getElementById('pipeline-title')?.scrollIntoView({ block: 'start' });
         }} />
       </div>
-    </>
+    </div>
   );
 }

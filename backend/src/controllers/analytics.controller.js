@@ -2,6 +2,9 @@ import * as analytics from '../services/analytics.service.js';
 import { ApiError } from '../middlewares/errorHandler.js';
 
 const query = {
+  stationYear(value) {
+    return value === 'all' ? value : query.year(value);
+  },
   year(value) {
     if (value === undefined) return undefined;
     if (typeof value !== 'string' || !/^20\d{2}$/.test(value)) {
@@ -23,12 +26,12 @@ const query = {
   },
 };
 
-function endpoint(read, parameter) {
+function endpoint(read, parameter, parse = query[parameter]) {
   return async (req, res) => {
-    if (Object.keys(req.query).some(key => key !== parameter)) {
+      if (Object.keys(req.query).some(key => key !== parameter)) {
       throw new ApiError(400, 'This analytics endpoint does not accept the supplied query parameter.');
     }
-    const value = parameter ? query[parameter](req.query[parameter]) : undefined;
+    const value = parameter ? parse(req.query[parameter]) : undefined;
     const payload = await read(value);
     res.set('Cache-Control', 'no-store').json({ status: 'success', ...payload });
   };
@@ -37,7 +40,7 @@ function endpoint(read, parameter) {
 export const summary = endpoint(analytics.getSummary);
 export const yearly = endpoint(analytics.getYearlyTrend);
 export const monthly = endpoint(analytics.getMonthlyTrend, 'year');
-export const stations = endpoint(analytics.getStationAnalytics, 'year');
+export const stations = endpoint(analytics.getStationAnalytics, 'year', query.stationYear);
 export const weather = endpoint(analytics.getWeatherTrend);
 export const correlation = endpoint(analytics.getWeatherCorrelation);
 export const scatter = endpoint(analytics.getScatterData, 'variable');

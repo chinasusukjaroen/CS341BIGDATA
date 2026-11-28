@@ -2,10 +2,10 @@ import { FileSpreadsheet, UploadCloud } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useFileUpload } from '../../hooks/useFileUpload.js';
 
-const card = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6';
-const button = 'rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50';
+const card = 'dashboard-surface p-[18px]';
+const button = 'dashboard-action font-semibold disabled:cursor-not-allowed disabled:opacity-50';
 const secondary = `${button} border border-slate-300 bg-white text-slate-800 hover:bg-slate-100`;
-const primary = `${button} bg-teal-800 text-white hover:bg-teal-900`;
+const primary = `${button} dashboard-active`;
 const formatSize = (bytes) => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(2)} MiB` : `${(bytes / 1024).toFixed(1)} KiB`;
 
 export default function DatasetUpload({ blocked, begin, finish, onResult }) {
@@ -68,7 +68,7 @@ export default function DatasetUpload({ blocked, begin, finish, onResult }) {
               Dataset year
               <input inputMode="numeric" maxLength={4} value={year} placeholder="YYYY" disabled={busy || !!result}
                 onChange={event => upload.changeYear(event.target.value)}
-                className="w-28 rounded-lg border border-slate-300 bg-white px-3 py-2" />
+                className="dashboard-select w-28" />
             </label>
             <div className="flex flex-wrap gap-2">
               {busy && <button type="button" className={secondary} onClick={upload.cancel}>Cancel Upload</button>}

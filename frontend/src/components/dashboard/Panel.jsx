@@ -3,9 +3,9 @@ import { useId } from 'react';
 export function Panel({ title, controls, className = '', children }) {
   const heading = useId();
   return (
-    <section aria-labelledby={heading} className={`min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 ${className}`}>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <h2 id={heading} className="text-lg font-semibold tracking-tight">{title}</h2>
+    <section aria-labelledby={heading} className={`dashboard-surface dashboard-chart-card ${className}`}>
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+        <h2 id={heading} className="dashboard-chart-title">{title}</h2>
         {controls}
       </div>
       {children}
@@ -16,7 +16,10 @@ export function Panel({ title, controls, className = '', children }) {
 export function DataState({ state, children }) {
   if (state.status === 'success') return children(state.data);
   if (state.status === 'idle' || state.status === 'loading') {
-    return <p role="status" className="py-7 text-sm text-slate-600">Loading analytics…</p>;
+    return <div role="status" className="space-y-2 py-5 text-sm text-slate-600">
+      <p>Loading analytics…</p>
+      <div aria-hidden="true" className="h-12 rounded-lg bg-slate-100" />
+    </div>;
   }
   return (
     <div className="py-5">
@@ -26,7 +29,7 @@ export function DataState({ state, children }) {
   );
 }
 
-export function SelectControl({ label, value, onChange, options }) {
+export function SelectControl({ label, value, onChange, options, emphasized = false }) {
   return (
     <label className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">
       <span>{label}</span>
@@ -34,7 +37,7 @@ export function SelectControl({ label, value, onChange, options }) {
         value={value ?? ''}
         onChange={event => onChange(event.target.value)}
         disabled={!options.length}
-        className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-slate-900 disabled:text-slate-500"
+        className={`dashboard-select disabled:text-slate-500 ${emphasized ? 'dashboard-select-emphasized' : ''}`}
       >
         {!options.length && <option value="">Unavailable</option>}
         {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}

@@ -28,7 +28,11 @@ export function fixture(generatedAt = '2026-01-05T08:00:00+00:00', avg = 22) {
       ],
     });
     set(`yearly/year=${year}/station_summary.json`, {
-      year, unit: 'ug/m3', data: { 2024: [stations('B', 10), stations('A', 25)], 2025: [stations('B', 35)], 2026: [] }[year],
+      year, unit: 'ug/m3', data: {
+        2024: [stations('B', 10), { ...stations('A', 25), lat: 13.75, lon: 100.5, avg_temperature: 28, avg_humidity: 71 }],
+        2025: [{ ...stations('B', 35), lat: null, lon: null }],
+        2026: [],
+      }[year],
     });
   }
   set('overall/weather_trend.json', { granularity: 'monthly', data: months.map(row => ({

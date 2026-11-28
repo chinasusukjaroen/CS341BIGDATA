@@ -4,7 +4,7 @@ export default function IngestionResult({ result }) {
     ? 'Dataset imported successfully. Waiting for the data pipeline to start.'
     : 'File uploaded successfully. Waiting for the data pipeline to start.';
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="result-title">
+    <section className="dashboard-surface p-[18px]" aria-labelledby="result-title">
       <h2 id="result-title" className="text-lg font-semibold">Ingestion Result</h2>
       <p role="status" className="mt-3 font-medium text-teal-900">{message}</p>
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">

@@ -8,7 +8,9 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@fontsource/prompt": "^5.2.8",
     "axios": "^1.13.6",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.577.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

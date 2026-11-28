@@ -1,12 +1,13 @@
-import { AlertCircle, CheckCheck, CheckCircle2, Circle, Clock3, LoaderCircle, RefreshCw, SkipForward, Workflow } from 'lucide-react';
+import { AlertCircle, CheckCheck, CheckCircle2, Circle, Clock3, LoaderCircle, RefreshCw, ShieldAlert, SkipForward, Workflow } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePipelineStatus } from '../../hooks/usePipelineStatus.js';
 import { fetchExecutionPage } from '../../services/pipelineApi.js';
 
-const card = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6';
-const secondary = 'rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50';
-const control = 'min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm';
+const card = 'dashboard-surface p-[18px]';
+const secondary = 'dashboard-action border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-50';
+const action = 'dashboard-action bg-indigo-700 font-semibold text-white hover:bg-indigo-800 disabled:opacity-50';
+const control = 'dashboard-select min-w-0';
 const words = value => value?.replaceAll('_', ' ').toLowerCase() ?? 'Unknown';
 const dateTime = value => value ? new Date(value).toLocaleString() : 'Not available';
 function duration(ms) {
@@ -72,6 +73,9 @@ function AlreadyProcessedSummary({ data, stages }) {
 function Timeline({ data }) {
   const { stages = [], progress, currentStage } = data;
   const duplicate = alreadyProcessed(data);
+  const quarantine = data.displayStatus === 'quarantined';
+  const progressColor = quarantine ? 'bg-orange-600'
+    : data.executionStatus === 'FAILED' ? 'bg-red-600' : 'bg-teal-700';
   if (!stages.length && !duplicate) return null;
   const groups = [];
   for (const stage of stages) {
@@ -81,7 +85,8 @@ function Timeline({ data }) {
     else groups.push({ skipped, stages: [stage] });
   }
   function renderStage(stage) {
-    const [Icon, color] = icons[stage.status] ?? [Circle, 'text-slate-500'];
+    const [Icon, color] = stage.id === 'Quarantine_batch' && stage.status === 'completed'
+      ? [ShieldAlert, 'text-orange-700'] : icons[stage.status] ?? [Circle, 'text-slate-500'];
     return (
       <li key={stage.id} aria-current={stage.id === currentStage ? 'step' : undefined}
         className={`flex items-start gap-3 rounded-lg border p-3 ${stage.id === currentStage ? 'border-blue-300 bg-blue-50' : 'border-slate-200'}`}>
@@ -106,8 +111,13 @@ function Timeline({ data }) {
           <p className="mt-1 text-sm text-slate-600">
             {progress.completedStages} / {progress.totalStages} main stages completed
           </p>
-          <progress aria-label="Completed processing stages" value={progress.completedStages} max={progress.totalStages}
-            className="mt-2 h-2.5 w-full accent-teal-700" />
+          <div role="progressbar" aria-label="Completed processing stages" aria-valuemin={0}
+            aria-valuenow={progress.completedStages} aria-valuemax={progress.totalStages}
+            className={`mt-2 h-2.5 overflow-hidden rounded-full ${quarantine ? 'bg-orange-100'
+              : data.executionStatus === 'FAILED' ? 'bg-red-100' : 'bg-slate-200'}`}>
+            <div className={`h-full ${progressColor}`}
+              style={{ width: `${progress.totalStages ? 100 * progress.completedStages / progress.totalStages : 0}%` }} />
+          </div>
         </>
       )}
       {groups.length > 0 && <>
@@ -153,7 +163,12 @@ function Summary({ data, selection }) {
   ];
   return (
     <>
-      {!alreadyProcessed(data) && <p role="status" className="mt-4 font-semibold text-teal-950">
+      {!alreadyProcessed(data) && <p role="status" className="mt-4 flex flex-wrap items-center gap-2 font-semibold text-teal-950">
+        {data.displayStatus === 'quarantined' && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-1 text-xs text-orange-800">
+            <ShieldAlert size={15} aria-hidden="true" /> Quarantined
+          </span>
+        )}
         {messages[data.displayStatus] ?? `Pipeline status · ${words(data.displayStatus)}`}
       </p>}
       {data.publicationRecovered && <p className="mt-1 text-sm text-slate-600">
@@ -212,7 +227,7 @@ export function PipelineExecution({ references, selection, onSelect, onCompletio
           <Workflow aria-hidden="true" size={21} className="text-teal-800" /> Pipeline Execution
         </h2>
         {selection && <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={monitor.refresh} className={secondary} disabled={monitor.loading}>
+          <button type="button" onClick={monitor.refresh} className={action} disabled={monitor.loading}>
             <RefreshCw size={14} aria-hidden="true" className="mr-2 inline" />{monitor.paused ? 'Resume monitoring' : 'Refresh status'}
           </button>
           {!monitor.paused && !monitor.stopped && <button type="button" className={secondary} onClick={monitor.pause}>Pause monitoring</button>}
@@ -247,9 +262,21 @@ export function ExecutionHistory({ onSelect, historyRevision }) {
   const [pages, setPages] = useState([null]);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState({});
+  const [pageCount, setPageCount] = useState(null);
   const handledRefresh = useRef(null);
   const token = pages.at(-1);
   const { status, year, ingestionMethod } = filters;
+  const page = pages.length;
+  const paginationKey = JSON.stringify([status, year, ingestionMethod, revision, historyRevision]);
+  const knownPages = pageCount?.key === paginationKey ? pageCount : null;
+
+  function applyFilters(form) {
+    const fields = new FormData(form);
+    const requestedYear = fields.get('year');
+    setPages([null]);
+    setFilters({ status: fields.get('status'), year: !requestedYear || /^20\d{2}$/.test(requestedYear) ? requestedYear : filters.year,
+      ingestionMethod: fields.get('ingestionMethod') });
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -261,30 +288,36 @@ export function ExecutionHistory({ onSelect, historyRevision }) {
     const params = { ...(status ? { status } : {}), ...(year ? { year } : {}),
       ...(ingestionMethod ? { ingestionMethod } : {}), ...(token ? { nextToken: token } : {}), ...(refresh && { refresh: '1' }) };
     fetchExecutionPage(params, controller.signal).then(data => {
-      if (!controller.signal.aborted) setState({ queryKey, data });
+      if (controller.signal.aborted) return;
+      setState({ queryKey, data });
+      setPageCount(previous => {
+        if (!data.nextToken) return { key: paginationKey, count: page, exact: true };
+        const known = previous?.key === paginationKey ? previous : null;
+        return known?.count >= page + 1 ? known : { key: paginationKey, count: page + 1, exact: false };
+      });
     }).catch(error => {
       if (!controller.signal.aborted) setState(previous => ({ ...previous, loading: false,
         error: error.response?.data?.message || 'Unable to load execution history.' }));
     });
     return () => controller.abort();
-  }, [status, year, ingestionMethod, token, revision, historyRevision]);
+  }, [status, year, ingestionMethod, token, revision, historyRevision, page, paginationKey]);
 
   return (
     <section className={card} aria-labelledby="history-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="history-title" className="text-lg font-semibold">Execution History</h2>
-        <button type="button" className={secondary} onClick={() => { setPages([null]); setRevision(value => value + 1); }}>Refresh history</button>
+        <button type="button" className={action} onClick={() => { setPages([null]); setRevision(value => value + 1); }}>Refresh history</button>
       </div>
-      <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end" onSubmit={event => {
+      <form className="execution-history-filters mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end" onChange={event => {
+        if (event.target.name !== 'year' || event.target.validity.valid) applyFilters(event.currentTarget);
+      }} onSubmit={event => {
         event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        setPages([null]);
-        setFilters({ status: fields.get('status'), year: fields.get('year'), ingestionMethod: fields.get('ingestionMethod') });
+        applyFilters(event.currentTarget);
       }}>
         <label className="flex flex-col gap-1 text-sm">Status
           <select name="status" className={control}>
             <option value="">All statuses</option>
-            {['RUNNING', 'SUCCEEDED', 'FAILED', 'TIMED_OUT', 'ABORTED', 'QUARANTINED'].map(value =>
+            {['FAILED', 'RUNNING', 'SUCCEEDED'].map(value =>
               <option value={value} key={value}>{words(value)}</option>)}
           </select>
         </label>
@@ -295,7 +328,7 @@ export function ExecutionHistory({ onSelect, historyRevision }) {
           <select name="ingestionMethod" className={control}><option value="">All methods</option><option value="automated">Automated</option>
             <option value="manual">Manual</option></select>
         </label>
-        <button className={secondary}>Apply filters</button>
+        <button className={action}>Apply filters</button>
       </form>
       {state.loading && <p role="status" className="mt-4 text-sm text-slate-600">Loading execution history…</p>}
       {state.error && <p role="alert" className="mt-4 text-sm text-red-800">{state.error}</p>}
@@ -324,11 +357,14 @@ export function ExecutionHistory({ onSelect, historyRevision }) {
             </table>
           </div>
         )}
-        <div className="mt-4 flex gap-2">
-          <button type="button" className={secondary} disabled={pages.length === 1} onClick={() => setPages(values => values.slice(0, -1))}>Previous</button>
-          <button type="button" className={secondary} disabled={!state.data.nextToken}
+        <nav aria-label="Execution history pagination" className="mt-4 flex flex-wrap items-center gap-2">
+          <button type="button" className={secondary} disabled={page === 1 || state.loading} onClick={() => setPages(values => values.slice(0, -1))}>Previous</button>
+          <span role="status" className="px-1 text-sm text-slate-600">
+            Page {page}{knownPages && ` of ${knownPages.exact ? '' : 'at least '}${knownPages.count}`}
+          </span>
+          <button type="button" className={secondary} disabled={!state.data.nextToken || state.loading}
             onClick={() => setPages(values => [...values, state.data.nextToken])}>Next</button>
-        </div>
+        </nav>
       </>}
     </section>
   );

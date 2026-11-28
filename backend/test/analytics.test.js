@@ -60,6 +60,16 @@ test('analytics routes read the publisher contract via the shared S3 client', as
     assert.deepEqual(yearly.data.items.map(row => row.year), [2024, 2025]);
     assert.deepEqual(monthly.data.items.map(row => row.pm25), [20, null]);
     assert.deepEqual(station.data.items.map(row => row.stationId), ['A', 'B']);
+    assert.equal(station.data.items[0].lat, 13.75);
+    assert.equal(station.data.items[0].lon, 100.5);
+    assert.equal(station.data.items[0].avgTemperature, 28);
+    assert.equal(station.data.items[0].avgHumidity, 71);
+    assert.equal(station.data.items[1].lat, undefined);
+    const noCoordinates = await read('stations?year=2025');
+    assert.equal(noCoordinates.data.items[0].lon, undefined);
+    const allStations = await read('stations?year=all');
+    assert.equal(allStations.data.year, 'all');
+    assert.deepEqual(allStations.data.items.map(row => row.year), [2024, 2024, 2025]);
     assert.deepEqual(weather.data.variables.map(row => row.id), fixtureVariables);
     assert.equal(correlation.data.items[1].correlation, null);
     assert.equal(correlation.data.items[2].correlation, -1);
