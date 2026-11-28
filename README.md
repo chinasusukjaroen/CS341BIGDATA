@@ -89,10 +89,14 @@ npm run dev
 | `PORT`, `FRONTEND_PORT` | พอร์ต Express และ Vite ค่าเริ่มต้น 3000 และ 5173 |
 | `AWS_REGION` | Region ของทรัพยากรจริง ค่า `us-east-1` ใน template เป็นตัวอย่าง |
 | `S3_BUCKET_NAME` | ชื่อ bucket จริง |
-| `S3_INCOMING_PREFIX`, `S3_ANALYSIS_PREFIX` | Prefix สำหรับไฟล์อัปโหลดและ Analytics JSON ตาม AWS จริง ค่าเริ่มต้นของ publisher สำหรับ Analytics คือ `analytics/` |
+| `S3_INCOMING_PREFIX`, `S3_ANALYSIS_PREFIX` | Upload ใช้ `incoming/pm25/` และรองรับค่าเดิม `incoming/` ส่วน Analytics ใช้ `analytics/` หากใช้ค่าเริ่มต้นของ publisher |
 | `ANALYTICS_CACHE_TTL_SECONDS` | อายุ cache ฝั่ง Express ค่าเริ่มต้น 30 วินาที ช่วง 0–3600 ใช้ 0 เพื่อปิดการเก็บข้าม request |
 | `STATE_MACHINE_ARN` | ARN ของ Step Functions state machine จริง |
-| `PRESIGNED_URL_EXPIRATION` | อายุ URL เป็นวินาที ค่าเริ่มต้น 300 ช่วงที่รับ 1–604800 วินาที อายุของ temporary credentials อาจทำให้ URL หมดอายุเร็วกว่านั้น |
+| `PRESIGNED_URL_EXPIRATION` | อายุ URL เป็นวินาที ค่าเริ่มต้น 300 สำหรับ Upload ใช้สูงสุด 900 วินาที และอาจสั้นลงตามอายุ temporary credentials |
+| `MAX_UPLOAD_SIZE_MB` | ขนาดไฟล์ที่ UI และ API ยอมรับ ค่าเริ่มต้น 10 MiB รับจำนวนเต็ม 1–50 MiB |
+| `DATASET_DOWNLOAD_TIMEOUT_MS` | เวลารวมสำหรับอ่าน Air4Thai ค่าเริ่มต้น 20,000 ms รับ 1,000–60,000 ms |
+| `MAX_DATASET_DOWNLOAD_SIZE_MB` | ขนาด download จริงต่อไฟล์ ค่าเริ่มต้น 5 MiB รับ 1–20 MiB |
+| `PIPELINE_INGESTION_READY` | ค่าเริ่มต้น `false` เปิดเป็น `true` หลัง deploy และยืนยัน Pipeline ที่เทียบ SHA-256 และป้องกันการสูญเสีย coverage |
 | `AWS_PROFILE` | ชื่อ profile ที่ตั้งไว้ผ่าน AWS CLI |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | ทางเลือกสำหรับใช้ credentials จาก environment ให้กรอก key ทั้งคู่และ session token เมื่อใช้ temporary credentials |
 
@@ -120,10 +124,26 @@ npm start
 | GET | `/api/analytics/correlation` | Pearson r และจำนวนคู่ข้อมูลระดับ station-day |
 | GET | `/api/analytics/scatter?variable=temperature_2m_mean` | จุด PM2.5 และสภาพอากาศสำหรับตัวแปรที่เลือก |
 | GET | `/api/analytics/metadata` | ปีที่เผยแพร่ ปีที่มีข้อมูล station IDs ที่พบ และตัวแปรที่รองรับ ใช้ `?refresh=1` เพื่อตรวจ manifest ใหม่ |
-| POST | `/api/upload-url` | 501 รอสร้าง S3 presigned URL |
+| GET | `/api/upload-config` | รูปแบบไฟล์ MIME types และขนาดสูงสุดที่เปิดเผยให้ UI |
+| POST | `/api/upload-url` | ตรวจ metadata และออก presigned PUT URL สำหรับไฟล์ .xlsx |
+| GET | `/api/import/sources` | รายการปี 2021–2026, URL และหลักฐาน coverage ล่าสุดที่บันทึกไว้ |
+| POST | `/api/import` | รับ `{ "year": 2026 }` ดาวน์โหลดจาก Air4Thai และเก็บ raw file เมื่อผ่านเงื่อนไข |
 | GET | `/api/pipeline/status/:batchId` | 501 รอติดตาม Step Functions execution |
 
-Dashboard ประกอบด้วย KPI 6 รายการ กราฟเส้น PM2.5 แบบรวมทุกปีและแยกปี กราฟสถานี กราฟเปรียบเทียบตัวแปรสภาพอากาศ กราฟ Pearson และ scatter plot แต่ละส่วนมีสถานะโหลด ข้อมูลว่าง และปุ่มลองใหม่ ปุ่ม Refresh Data ตรวจ manifest ใหม่และคงตัวเลือกเดิมที่ยังมีอยู่ ส่วน Data Management ยังแสดง placeholder สำหรับ Upload และ Pipeline Monitoring
+Dashboard ประกอบด้วย KPI 6 รายการ กราฟเส้น PM2.5 แบบรวมทุกปีและแยกปี กราฟสถานี กราฟเปรียบเทียบตัวแปรสภาพอากาศ กราฟ Pearson และ scatter plot แต่ละส่วนมีสถานะโหลด ข้อมูลว่าง และปุ่มลองใหม่ ปุ่ม Refresh Data ตรวจ manifest ใหม่และคงตัวเลือกเดิมที่ยังมีอยู่
+
+### นำเข้าไฟล์ PM2.5
+
+เปิด Data Management แล้วใช้ **Automated Import** เพื่อให้ Express ดาวน์โหลดจาก Air4Thai ตามปีที่เลือก หรือสลับไป **Manual Upload** เพื่อเลือกไฟล์ `.xlsx` จากเครื่อง ทั้งสองทางเก็บ raw file ที่ `incoming/pm25/year=YYYY/<attempt UUID>__<ชื่อไฟล์เดิม>.xlsx` และใช้ EventBridge กับ Pipeline เดิม การนำเข้าเริ่มเมื่อผู้ใช้กดปุ่ม และ Pipeline Execution ยังเป็น placeholder
+
+การส่งใหม่ได้คีย์ใหม่แม้เนื้อหาเหมือนไฟล์เดิม ส่วน retry ของคำขอเดิมใช้คีย์เดิมผ่าน `Idempotency-Key` เมื่อ S3 ยืนยันแล้วเว็บแสดงว่ารอ Pipeline เริ่มทำงาน `check_batch` เป็นผู้ตัดสินไฟล์ซ้ำ ส่วน Glue ตรวจว่าไฟล์ใหม่คง `station_id + date` ที่เผยแพร่ไว้ครบก่อนแทนที่ปีเดิม โค้ด validator ใหม่รองรับชีต `PM2.5` ของปี 2021–2023 และไฟล์ต้นทางปี 2026 ที่ตรวจมีข้อมูลถึง 30 มิถุนายน ดู [รายงาน Air4Thai](docs/air4thai-coverage.md) และ [คู่มือ deploy และตรวจ Data Ingestion](docs/data-ingestion.md)
+
+สำหรับ Manual Upload ให้เปิดเว็บผ่าน `http://localhost:5173` หากใช้ Bucket ที่ตรวจ เพราะ CORS ปัจจุบันอนุญาต origin นี้ การตรวจ preflight สำหรับ checksum และ metadata headers ตอบ `200` ตัวอย่างกฎสำหรับ environment ใหม่อยู่ใน [CORS template](docs/ingestion-cors.json) ส่วน Automated Import ติดต่อ S3 จาก Express โดยตรง
+
+```bash
+node --test backend/test/analytics.test.js backend/test/upload.test.js backend/test/ingestion.test.js
+python -B -m unittest discover -s pm25_weather/test -p test_ingestion_pipeline.py
+```
 
 ### ทดสอบ Analytics
 
@@ -142,7 +162,7 @@ curl "http://localhost:3000/api/analytics/scatter?variable=temperature_2m_mean"
 - เว็บแอปยังไม่มีระบบยืนยันตัวตนและกำหนดสิทธิ์ เพิ่มทั้งสองส่วนก่อนเปิดใช้งานจริง Express และ Vite รับการเชื่อมต่อจาก loopback ในการตั้งค่าปัจจุบัน
 - หาก PowerShell บล็อก `npm.ps1` ให้ใช้ `npm.cmd` แทน `npm` ในคำสั่งข้างต้น หากติดตั้งไม่สำเร็จ ตรวจสอบ `node -v` ให้เป็น 24.x และตรวจสิทธิ์เข้าถึง npm Registry
 - หากพอร์ตถูกใช้งาน ให้เปลี่ยน `PORT` หรือ `FRONTEND_PORT` ใน root `.env` แล้วรันใหม่ หากหน้าเว็บเรียก API ไม่สำเร็จ ให้ตรวจ Health Check ทั้งบนพอร์ต Express และผ่าน Vite
-- Analytics ตอบ `400` เมื่อ query ไม่ถูกต้อง, `404` เมื่อยังไม่มีข้อมูล, `409` เมื่อไฟล์อยู่คนละรอบเผยแพร่, `502` เมื่อ S3 ปฏิเสธสิทธิ์หรือไฟล์เสีย, `503` เมื่อ configuration หรือ credentials ใช้ไม่ได้ และ `504` เมื่ออ่าน S3 หมดเวลา Upload และ Pipeline Status ยังคงตอบ `501`
+- Analytics ตอบ `400` เมื่อ query ไม่ถูกต้อง, `404` เมื่อยังไม่มีข้อมูล, `409` เมื่อไฟล์อยู่คนละรอบเผยแพร่, `502` เมื่อ S3 ปฏิเสธสิทธิ์หรือไฟล์เสีย, `503` เมื่อ configuration หรือ credentials ใช้ไม่ได้ และ `504` เมื่ออ่าน S3 หมดเวลา Pipeline Status ยังคงตอบ `501`
 
 ## วิธีติดตั้งและ Deploy AWS Data Pipeline
 

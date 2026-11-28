@@ -34,19 +34,25 @@ for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_T
 }
 
 const stateMachineArn = read('STATE_MACHINE_ARN');
+const ingestionReady = read('PIPELINE_INGESTION_READY') ?? 'false';
+if (!['true', 'false'].includes(ingestionReady)) throw new Error('PIPELINE_INGESTION_READY must be true or false.');
 
 export const env = {
   nodeEnv,
   port: integer('PORT', 3000, 65535),
   AWS_REGION: read('AWS_REGION'),
   S3_BUCKET_NAME: read('S3_BUCKET_NAME'),
-  S3_INCOMING_PREFIX: read('S3_INCOMING_PREFIX') ?? 'incoming/',
+  S3_INCOMING_PREFIX: read('S3_INCOMING_PREFIX') ?? 'incoming/pm25/',
   S3_ANALYSIS_PREFIX: read('S3_ANALYSIS_PREFIX') ?? 'analytics/',
   analyticsCacheTtl: integer('ANALYTICS_CACHE_TTL_SECONDS', 30, 3600, 0) * 1000,
   STATE_MACHINE_ARN: /^arn:[\w-]+:states:[\w-]+:\d{12}:stateMachine:[^\s:]+(?::[^\s:]+)?$/.test(stateMachineArn ?? '')
     ? stateMachineArn
     : undefined,
   presignedUrlExpiration: integer('PRESIGNED_URL_EXPIRATION', 300, 604800),
+  maxUploadSizeMb: integer('MAX_UPLOAD_SIZE_MB', 10, 50),
+  datasetDownloadTimeoutMs: integer('DATASET_DOWNLOAD_TIMEOUT_MS', 20000, 60000, 1000),
+  maxDatasetDownloadSizeMb: integer('MAX_DATASET_DOWNLOAD_SIZE_MB', 5, 20),
+  pipelineIngestionReady: ingestionReady === 'true',
 };
 
 export function missingAwsConfig(...resources) {

@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { createUploadUrl } from '../controllers/upload.controller.js';
+import { createUploadUrl, getUploadConfig } from '../controllers/upload.controller.js';
 
 export const uploadRouter = Router();
 
+uploadRouter.get('/upload-config', getUploadConfig);
 uploadRouter.post('/upload-url', createUploadUrl);

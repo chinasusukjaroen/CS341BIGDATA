@@ -3,6 +3,7 @@ import express from 'express';
 import { env } from './config/env.js';
 import { ApiError, errorHandler } from './middlewares/errorHandler.js';
 import { analyticsRouter } from './routes/analytics.routes.js';
+import { importRouter } from './routes/import.routes.js';
 import { pipelineRouter } from './routes/pipeline.routes.js';
 import { uploadRouter } from './routes/upload.routes.js';
 
@@ -28,6 +29,7 @@ api.get('/health', (req, res) => {
   });
 });
 api.use('/analytics', analyticsRouter);
+api.use('/import', importRouter);
 api.use(uploadRouter);
 api.use('/pipeline', pipelineRouter);
 api.use((req, res, next) => next(new ApiError(404, 'API endpoint not found.')));
