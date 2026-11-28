@@ -161,7 +161,10 @@ def handler(event, context):
         r['label'] = datetime(r['year'], r['month'], 1).strftime('%b %Y')
     save('overall/yearly_trend.json', {'granularity': 'monthly', 'unit': 'ug/m3', 'data': monthly})
 
-    stations = query(f'''SELECT year, station_id, AVG(pm25) AS avg_pm25,
+    stations = query(f'''SELECT year, station_id,
+        MAX_BY(CAST(lat AS double), date) FILTER (WHERE lat IS NOT NULL AND lon IS NOT NULL) AS lat,
+        MAX_BY(CAST(lon AS double), date) FILTER (WHERE lat IS NOT NULL AND lon IS NOT NULL) AS lon,
+        AVG(pm25) AS avg_pm25,
         MAX(pm25) AS max_pm25, COUNT(pm25) AS sample_size
         FROM {table} WHERE {year_filter} AND pm25 IS NOT NULL
         GROUP BY year, station_id ORDER BY year, avg_pm25 DESC''', bucket, context)
@@ -175,7 +178,7 @@ def handler(event, context):
              {'year': int(y), 'unit': 'ug/m3', 'data': month_data})
         save(f'yearly/year={y}/station_summary.json',
              {'year': int(y), 'unit': 'ug/m3',
-              'data': [{k: r[k] for k in ('station_id', 'avg_pm25', 'max_pm25', 'sample_size')}
+              'data': [{k: r[k] for k in ('station_id', 'lat', 'lon', 'avg_pm25', 'max_pm25', 'sample_size')}
                        for r in stations if r['year'] == y]})
 
     weather_columns = [('pm25', 'avg_pm25')] + [(col, 'avg_' + col) for col, _, _ in WEATHER]
@@ -252,5 +255,6 @@ def handler(event, context):
     return {'status': 'SUCCESS', 'bucket': bucket, 'available_years': [int(y) for y in years],
             'total_records': kpi['total_records'], 'json_count': len(outputs),
             'manifest_key': manifest_key, 'json_keys': list(outputs.values())}
+
 
 

@@ -128,20 +128,22 @@ npm start
 | POST | `/api/upload-url` | ตรวจ metadata และออก presigned PUT URL สำหรับไฟล์ .xlsx |
 | GET | `/api/import/sources` | รายการปี 2021–2026, URL และหลักฐาน coverage ล่าสุดที่บันทึกไว้ |
 | POST | `/api/import` | รับ `{ "year": 2026 }` ดาวน์โหลดจาก Air4Thai และเก็บ raw file เมื่อผ่านเงื่อนไข |
-| GET | `/api/pipeline/status/:batchId` | 501 รอติดตาม Step Functions execution |
+| GET | `/api/pipeline/status/:ingestionId?objectKey=...` | ค้นหาและติดตาม execution ของไฟล์ที่นำเข้า |
+| GET | `/api/pipeline/executions` | ประวัติ execution พร้อมตัวกรองและการแบ่งหน้า |
+| GET | `/api/pipeline/executions/:executionId` | รายละเอียดและ timeline ของ execution |
 
 Dashboard ประกอบด้วย KPI 6 รายการ กราฟเส้น PM2.5 แบบรวมทุกปีและแยกปี กราฟสถานี กราฟเปรียบเทียบตัวแปรสภาพอากาศ กราฟ Pearson และ scatter plot แต่ละส่วนมีสถานะโหลด ข้อมูลว่าง และปุ่มลองใหม่ ปุ่ม Refresh Data ตรวจ manifest ใหม่และคงตัวเลือกเดิมที่ยังมีอยู่
 
 ### นำเข้าไฟล์ PM2.5
 
-เปิด Data Management แล้วใช้ **Automated Import** เพื่อให้ Express ดาวน์โหลดจาก Air4Thai ตามปีที่เลือก หรือสลับไป **Manual Upload** เพื่อเลือกไฟล์ `.xlsx` จากเครื่อง ทั้งสองทางเก็บ raw file ที่ `incoming/pm25/year=YYYY/<attempt UUID>__<ชื่อไฟล์เดิม>.xlsx` และใช้ EventBridge กับ Pipeline เดิม การนำเข้าเริ่มเมื่อผู้ใช้กดปุ่ม และ Pipeline Execution ยังเป็น placeholder
+เปิด Data Management แล้วใช้ **Automated Import** เพื่อให้ Express ดาวน์โหลดจาก Air4Thai ตามปีที่เลือก หรือสลับไป **Manual Upload** เพื่อเลือกไฟล์ `.xlsx` จากเครื่อง ทั้งสองทางเก็บ raw file ที่ `incoming/pm25/year=YYYY/<attempt UUID>__<ชื่อไฟล์เดิม>.xlsx` และใช้ EventBridge กับ Pipeline เดิม หลัง S3 ยืนยันการจัดเก็บ ใช้ **Pipeline Execution** เพื่อติดตามรายการล่าสุด หรือเปิด **Execution History** เพื่อดูรายการก่อนหน้า ตั้ง `STATE_MACHINE_ARN` เป็น ARN ของ Standard workflow ที่ EventBridge ใช้งาน ดู [คู่มือ Pipeline Monitoring](docs/pipeline-monitoring.md)
 
 การส่งใหม่ได้คีย์ใหม่แม้เนื้อหาเหมือนไฟล์เดิม ส่วน retry ของคำขอเดิมใช้คีย์เดิมผ่าน `Idempotency-Key` เมื่อ S3 ยืนยันแล้วเว็บแสดงว่ารอ Pipeline เริ่มทำงาน `check_batch` เป็นผู้ตัดสินไฟล์ซ้ำ ส่วน Glue ตรวจว่าไฟล์ใหม่คง `station_id + date` ที่เผยแพร่ไว้ครบก่อนแทนที่ปีเดิม โค้ด validator ใหม่รองรับชีต `PM2.5` ของปี 2021–2023 และไฟล์ต้นทางปี 2026 ที่ตรวจมีข้อมูลถึง 30 มิถุนายน ดู [รายงาน Air4Thai](docs/air4thai-coverage.md) และ [คู่มือ deploy และตรวจ Data Ingestion](docs/data-ingestion.md)
 
 สำหรับ Manual Upload ให้เปิดเว็บผ่าน `http://localhost:5173` หากใช้ Bucket ที่ตรวจ เพราะ CORS ปัจจุบันอนุญาต origin นี้ การตรวจ preflight สำหรับ checksum และ metadata headers ตอบ `200` ตัวอย่างกฎสำหรับ environment ใหม่อยู่ใน [CORS template](docs/ingestion-cors.json) ส่วน Automated Import ติดต่อ S3 จาก Express โดยตรง
 
 ```bash
-node --test backend/test/analytics.test.js backend/test/upload.test.js backend/test/ingestion.test.js
+node --test backend/test/analytics.test.js backend/test/upload.test.js backend/test/ingestion.test.js backend/test/pipeline.test.js
 python -B -m unittest discover -s pm25_weather/test -p test_ingestion_pipeline.py
 ```
 
@@ -162,7 +164,7 @@ curl "http://localhost:3000/api/analytics/scatter?variable=temperature_2m_mean"
 - เว็บแอปยังไม่มีระบบยืนยันตัวตนและกำหนดสิทธิ์ เพิ่มทั้งสองส่วนก่อนเปิดใช้งานจริง Express และ Vite รับการเชื่อมต่อจาก loopback ในการตั้งค่าปัจจุบัน
 - หาก PowerShell บล็อก `npm.ps1` ให้ใช้ `npm.cmd` แทน `npm` ในคำสั่งข้างต้น หากติดตั้งไม่สำเร็จ ตรวจสอบ `node -v` ให้เป็น 24.x และตรวจสิทธิ์เข้าถึง npm Registry
 - หากพอร์ตถูกใช้งาน ให้เปลี่ยน `PORT` หรือ `FRONTEND_PORT` ใน root `.env` แล้วรันใหม่ หากหน้าเว็บเรียก API ไม่สำเร็จ ให้ตรวจ Health Check ทั้งบนพอร์ต Express และผ่าน Vite
-- Analytics ตอบ `400` เมื่อ query ไม่ถูกต้อง, `404` เมื่อยังไม่มีข้อมูล, `409` เมื่อไฟล์อยู่คนละรอบเผยแพร่, `502` เมื่อ S3 ปฏิเสธสิทธิ์หรือไฟล์เสีย, `503` เมื่อ configuration หรือ credentials ใช้ไม่ได้ และ `504` เมื่ออ่าน S3 หมดเวลา Pipeline Status ยังคงตอบ `501`
+- Analytics ตอบ `400` เมื่อ query ไม่ถูกต้อง, `404` เมื่อยังไม่มีข้อมูล, `409` เมื่อไฟล์อยู่คนละรอบเผยแพร่, `502` เมื่อ S3 ปฏิเสธสิทธิ์หรือไฟล์เสีย, `503` เมื่อ configuration หรือ credentials ใช้ไม่ได้ และ `504` เมื่ออ่าน S3 หมดเวลา Pipeline Monitoring แจ้งข้อผิดพลาดของการอ่าน AWS แยกจากผลของ execution
 
 ## วิธีติดตั้งและ Deploy AWS Data Pipeline
 

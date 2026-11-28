@@ -1,0 +1,16 @@
+{
+  "Type": "Task",
+  "Resource": "arn:aws:states:::lambda:invoke",
+  "Arguments": {
+    "FunctionName": "<PUBLISH_ICEBERG_ARN>",
+    "Payload": "{% $states.input %}"
+  },
+  "Output": "{% $merge([$states.input, {'publish_result': $states.result.Payload}]) %}",
+  "Next": "FinalizeIceberg",
+  "Catch": [
+    {
+      "ErrorEquals": ["States.ALL"],
+      "Next": "PipelineFailed"
+    }
+  ]
+}

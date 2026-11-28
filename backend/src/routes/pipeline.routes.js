@@ -1,6 +1,8 @@
 import { Router } from 'express';
-import { getPipelineStatus } from '../controllers/pipeline.controller.js';
+import { getPipelineExecution, getPipelineStatus, listPipelineExecutions } from '../controllers/pipeline.controller.js';
 
 export const pipelineRouter = Router();
 
-pipelineRouter.get('/status/:batchId', getPipelineStatus);
+pipelineRouter.get('/status/:ingestionId', getPipelineStatus);
+pipelineRouter.get('/executions', listPipelineExecutions);
+pipelineRouter.get('/executions/:executionId', getPipelineExecution);

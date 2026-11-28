@@ -1,8 +1,9 @@
-import { Workflow } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { ExecutionHistory, PipelineExecution } from '../components/pipeline/PipelineMonitoring.jsx';
 import AutomatedImport from '../components/upload/AutomatedImport.jsx';
 import DatasetUpload from '../components/upload/DatasetUpload.jsx';
 import IngestionResult from '../components/upload/IngestionResult.jsx';
+import { readReferences, rememberReference } from '../services/pipelineApi.js';
 
 const tabs = [['automated', 'Automated Import'], ['manual', 'Manual Upload']];
 
@@ -10,8 +11,20 @@ export default function DataManagement() {
   const [mode, setMode] = useState('automated');
   const [operation, setOperation] = useState(null);
   const [results, setResults] = useState({});
+  const [references, setReferences] = useState(readReferences);
+  const [selection, setSelection] = useState(() => readReferences()[0] ?? null);
+  const [historyRevision, setHistoryRevision] = useState(0);
+  const observedOutcomes = useRef(new Map());
   const active = useRef(null);
   const tabButtons = useRef({});
+
+  const refreshHistoryOnCompletion = useCallback(execution => {
+    const { executionId, executionStatus, stoppedAt, businessOutcome } = execution;
+    const version = JSON.stringify([executionStatus, stoppedAt, businessOutcome]);
+    if (observedOutcomes.current.get(executionId) === version) return;
+    observedOutcomes.current.set(executionId, version);
+    setHistoryRevision(value => value + 1);
+  }, []);
 
   function begin(next) {
     if (active.current) return false;
@@ -25,7 +38,14 @@ export default function DataManagement() {
     setOperation(null);
   }
 
-  const saveResult = key => result => setResults(current => ({ ...current, [key]: result }));
+  const saveResult = key => result => {
+    setResults(current => ({ ...current, [key]: result }));
+    if (result?.ingestionStatus === 'stored' && result.ingestionId && result.objectKey) {
+      const { values, item } = rememberReference(result, references);
+      setReferences(values);
+      setSelection(item);
+    }
+  };
 
   return (
     <>
@@ -56,13 +76,12 @@ export default function DataManagement() {
           <DatasetUpload blocked={operation === 'automated'} begin={() => begin('manual')} finish={finish} onResult={saveResult('manual')} />
         </div>
         <IngestionResult result={results[mode]} />
-        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="pipeline-title">
-          <div className="flex items-center gap-2">
-            <Workflow size={21} className="text-teal-800" aria-hidden="true" />
-            <h2 id="pipeline-title" className="text-lg font-semibold">Pipeline Execution</h2>
-          </div>
-          <p className="mt-2 text-sm text-slate-600">Execution monitoring will be available in the next phase.</p>
-        </section>
+        <PipelineExecution key={selection ? `${selection.kind}:${selection.id}` : 'empty'}
+          references={references} selection={selection} onSelect={setSelection} onCompletion={refreshHistoryOnCompletion} />
+        <ExecutionHistory historyRevision={historyRevision} onSelect={item => {
+          setSelection(item);
+          document.getElementById('pipeline-title')?.scrollIntoView({ block: 'start' });
+        }} />
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 """AWS Lambda handler: validate PM2.5 source, exclude stations with >20% missing,
 return validation.status PASSED or NOT_PASSED. Uses openpyxl for XLSX.
 """
-import csv, io, json, math, os, re
+import csv, hashlib, io, json, math, os, re
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 import boto3
@@ -65,6 +65,9 @@ def records(blob, key, allowed):
                 ),
                 None
             )
+
+            if sheet_name is None:
+                sheet_name = next((name for name in wb.sheetnames if name.strip().upper() == 'PM2.5'), None)
 
             if sheet_name is None:
                 raise ValueError('MISSING_DATA_SHEET')
@@ -147,7 +150,13 @@ def handler(event, context):
     min_stations = int(os.environ.get('MIN_VALID_STATIONS', '2'))
     if not (0 <= threshold < 100) or min_stations < 1: raise ValueError('Invalid quality configuration')
     allowed, master_key = load_master(bucket)  # Infrastructure failures are retryable.
-    blob = s3.get_object(Bucket=bucket, Key=source_key)['Body'].read()
+    request = {'Bucket': bucket, 'Key': source_key}
+    if event.get('source_etag'):
+        request['IfMatch'] = '"' + event['source_etag'].strip('"') + '"'
+    with s3.get_object(**request)['Body'] as body:
+        blob = body.read()
+    if event.get('source_sha256') and hashlib.sha256(blob).hexdigest() != event['source_sha256']:
+        raise ValueError('Source content changed after check_batch')
     values = defaultdict(dict)
     observed_dates = set()
     counts = Counter()

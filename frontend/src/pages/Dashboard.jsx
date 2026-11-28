@@ -1,8 +1,9 @@
 import { RefreshCw } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import KPIGrid from '../components/dashboard/KPIGrid.jsx';
 import { DataState, Panel, SelectControl } from '../components/dashboard/Panel.jsx';
 import { useAnalytics } from '../hooks/useAnalytics.js';
+import { acknowledgeAnalyticsRefresh, analyticsKey, pendingAnalyticsRefresh } from '../services/pipelineApi.js';
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const chosen = (selection, options, fallback) => options.includes(selection) ? selection : fallback;
@@ -21,7 +22,8 @@ function Chart(props) {
 }
 
 export default function Dashboard() {
-  const [revision, setRevision] = useState(0);
+  const [pendingRefresh, setPendingRefresh] = useState(pendingAnalyticsRefresh);
+  const [revision, setRevision] = useState(() => pendingRefresh ? 1 : 0);
   const [monthlyChoice, setMonthlyChoice] = useState();
   const [stationChoice, setStationChoice] = useState();
   const [scatterChoice, setScatterChoice] = useState();
@@ -53,6 +55,23 @@ export default function Dashboard() {
   const generatedAt = metadata.metadata?.generatedAt ?? summary.metadata?.generatedAt;
   const period = summary.data?.period;
   const variableOptions = variables.map(({ id, label, unit }) => ({ value: id, label: `${label} (${unit})` }));
+
+  useEffect(() => {
+    const refreshWhenReady = event => {
+      if (event.key !== analyticsKey) return;
+      const value = pendingAnalyticsRefresh();
+      if (value) {
+        setPendingRefresh(value);
+        setRevision(current => current + 1);
+      }
+    };
+    window.addEventListener('storage', refreshWhenReady);
+    return () => window.removeEventListener('storage', refreshWhenReady);
+  }, []);
+
+  useEffect(() => {
+    if (metadata.status === 'success' && pendingRefresh) acknowledgeAnalyticsRefresh(pendingRefresh);
+  }, [metadata.status, pendingRefresh]);
 
   function toggleWeather(id) {
     setHiddenWeather(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
