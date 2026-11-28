@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PM2.5 กับสภาพอากาศ ปี 2024</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head><body><div class="w">
+<div class="hero"><h1>PM2.5 กับสภาพอากาศ กรุงเทพฯ และปริมณฑล</h1><div class="sub">ข้อมูลรายวัน 1 ม.ค. – 31 ธ.ค. 2024 · 23 สถานีวัดฝุ่น</div></div>
+<div class="bar"><div class="seg" id="seg"></div><select id="mm"></select><select id="st"></select><select id="vv"></select></div>
+<div class="kpi" id="kpi"></div>
+<div class="g">
+<div class="c wide" id="mapcard"><h2>แผนที่สถานีวัดฝุ่น กทม. และปริมณฑล</h2><p id="mp"></p><div id="map"></div>
+<div class="lg"><i style="background:#38bdf8"></i>≤15 <i style="background:#34d399"></i>≤25 <i style="background:#fbbf24"></i>≤37.5 <i style="background:#fb923c"></i>≤75 <i style="background:#f87171"></i>&gt;75 µg/m³</div></div>
+<div class="c"><h2>แนวโน้มรายเดือน</h2><p>แท่ง = PM2.5 เฉลี่ย · เส้น = ตัวแปรอากาศที่เลือก (แกนขวา) · คลิกแท่งเพื่อเลือกดูเดือนนั้น</p><div class="cv"><canvas id="c1"></canvas></div></div>
+<div class="c"><h2>วันฝนตก vs ไม่ตก</h2><p>PM2.5 เฉลี่ย (ฝนตก = ปริมาณฝน &gt; 0)</p><div class="cv"><canvas id="c2"></canvas></div><div class="note" id="n2"></div></div>
+<div class="c"><h2>Scatter: PM2.5 vs ตัวแปรที่เลือก</h2><p>แต่ละจุด = 1 สถานี 1 วัน พร้อมเส้นแนวโน้ม</p><div class="cv"><canvas id="c3"></canvas></div></div>
+<div class="c"><h2>สหสัมพันธ์ (Pearson r) กับ PM2.5</h2><p>เปลี่ยนตัวกรองฤดูเพื่อดูว่าความสัมพันธ์เปลี่ยนไปอย่างไร</p><div class="cv"><canvas id="c4"></canvas></div><div class="note" id="n4"></div></div>
+<div class="c tall"><h2 id="h5">อันดับสถานี</h2><p>คลิกแท่งเพื่อกรองสถานีนั้น · สีตามเกณฑ์ PM2.5 ไทย</p><div class="cv"><canvas id="c5"></canvas></div></div>
+<div class="c"><h2>PM2.5 ตามทิศลม (ทั้งปี)</h2><p>ลม SW ตรงกับมรสุมฤดูฝน จึงต่ำ ไม่ได้แปลว่าทิศลมเป็นสาเหตุเพียงอย่างเดียว</p><div class="cv"><canvas id="c6"></canvas></div></div>
+</div>
+<div class="c" style="margin-top:12px"><h2>ข้อควรรู้</h2><ul>
+<li>เป็นความสัมพันธ์ ไม่ใช่เหตุและผล และสหสัมพันธ์รวมทั้งปีถูกฤดูกาลบิดเบือน (ฤดูฝนทั้งฝนตกและฝุ่นต่ำอยู่แล้ว)</li>
+<li>ข้อมูลอากาศและพิกัดมี 20 จาก 23 สถานี (10T, 11T, 81T ไม่มีพิกัด จึงไม่ขึ้นบนแผนที่) และหลายสถานีใช้ค่าอากาศร่วมกัน (จับคู่โดยประมาณ)</li>
+<li>ตัวเลขที่เปลี่ยนตามตัวกรองคำนวณเฉพาะวันที่มีข้อมูลอากาศ จึงอาจต่างจากค่าเฉลี่ยทั้งหมดเล็กน้อย</li>
+<li>มีข้อมูลปี 2024 ปีเดียว ยังเทียบข้ามปีไม่ได้ · สี: ≤15 ดีมาก, ≤25 ดี, ≤37.5 ปานกลาง, ≤75 เริ่มมีผลต่อสุขภาพ, &gt;75 มีผลต่อสุขภาพ (µg/m³)</li></ul></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script src="boundaries.js"></script>
+<script src="app.js"></script>
+</body></html>
