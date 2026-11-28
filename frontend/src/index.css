@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    @apply min-h-screen bg-slate-50 text-slate-950 antialiased;
+  }
+
+  a:focus-visible {
+    @apply outline-2 outline-offset-2 outline-teal-700;
+  }
+}

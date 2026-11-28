@@ -1,0 +1,64 @@
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+
+const { error } = dotenv.config({
+  path: fileURLToPath(new URL('../../../.env', import.meta.url)),
+  quiet: true,
+});
+
+if (error && error.code !== 'ENOENT') {
+  throw new Error('Unable to read the root .env file.');
+}
+
+const read = (name) => process.env[name]?.trim() || undefined;
+
+function integer(name, fallback, max) {
+  const value = read(name) ?? String(fallback);
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max) {
+    throw new Error(`${name} must be an integer from 1 to ${max}.`);
+  }
+  return Number(value);
+}
+
+const nodeEnv = process.argv.includes('--production')
+  ? 'production'
+  : read('NODE_ENV') ?? 'development';
+
+if (!['development', 'production', 'test'].includes(nodeEnv)) {
+  throw new Error('NODE_ENV must be development, production, or test.');
+}
+process.env.NODE_ENV = nodeEnv;
+
+for (const name of ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_PROFILE']) {
+  if (!read(name)) delete process.env[name];
+}
+
+const stateMachineArn = read('STATE_MACHINE_ARN');
+
+export const env = {
+  nodeEnv,
+  port: integer('PORT', 3000, 65535),
+  AWS_REGION: read('AWS_REGION'),
+  S3_BUCKET_NAME: read('S3_BUCKET_NAME'),
+  S3_INCOMING_PREFIX: read('S3_INCOMING_PREFIX') ?? 'incoming/',
+  S3_ANALYSIS_PREFIX: read('S3_ANALYSIS_PREFIX') ?? 'analysis/',
+  STATE_MACHINE_ARN: /^arn:[\w-]+:states:[\w-]+:\d{12}:stateMachine:[^\s:]+(?::[^\s:]+)?$/.test(stateMachineArn ?? '')
+    ? stateMachineArn
+    : undefined,
+  presignedUrlExpiration: integer('PRESIGNED_URL_EXPIRATION', 300, 604800),
+};
+
+export function missingAwsConfig(...resources) {
+  return ['AWS_REGION', ...resources].filter((name) => !env[name]);
+}
+
+export function warnAboutAwsConfig() {
+  const missing = missingAwsConfig('S3_BUCKET_NAME', 'STATE_MACHINE_ARN');
+  if (missing.length) {
+    console.warn(`AWS setup incomplete. Set valid values for ${missing.join(', ')} in the root .env file. Health check is available.`);
+  }
+  if (Boolean(read('AWS_ACCESS_KEY_ID')) !== Boolean(read('AWS_SECRET_ACCESS_KEY'))
+    || (read('AWS_SESSION_TOKEN') && !read('AWS_ACCESS_KEY_ID'))) {
+    console.warn('AWS credentials are incomplete. Supply the access key pair and any required session token, or use an AWS CLI profile.');
+  }
+}
