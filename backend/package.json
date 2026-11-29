@@ -1,0 +1,20 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon --watch src --signal SIGTERM src/server.js",
+    "start": "node src/server.js --production"
+  },
+  "dependencies": {
+    "axios": "^1.13.6",
+    "@aws-sdk/client-s3": "^3.1000.0",
+    "@aws-sdk/client-sfn": "^3.1000.0",
+    "@aws-sdk/s3-request-presigner": "^3.1000.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1"
+  },
+  "devDependencies": { "nodemon": "3.1.11" }
+}

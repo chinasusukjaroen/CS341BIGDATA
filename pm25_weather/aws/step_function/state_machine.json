@@ -7,7 +7,7 @@
       "Resource": "arn:aws:states:::lambda:invoke",
       "Output": "{% $states.result.Payload %}",
       "Arguments": {
-        "Payload": "{% $states.input %}",
+        "Payload": "{% $merge([$states.input, {'pipeline_execution_arn': $states.context.Execution.Id}]) %}",
         "FunctionName": "arn:aws:lambda:us-east-1:197957376132:function:check_batch:$LATEST"
       },
       "Retry": [
@@ -45,12 +45,21 @@
         {
           "Next": "InvalidInput",
           "Condition": "{% $states.input.check.status = \"INVALID_INPUT\" %}"
+        },
+        {
+          "Next": "WaitForYear",
+          "Condition": "{% $states.input.check.status = \"WAIT_FOR_YEAR\" %}"
         }
       ],
       "Default": "Validate_batch"
     },
     "StopAtAlreadyProcessed": {
       "Type": "Succeed"
+    },
+    "WaitForYear": {
+      "Type": "Wait",
+      "Seconds": 30,
+      "Next": "Check_batch"
     },
     "Validate_batch": {
       "Type": "Task",
@@ -330,19 +339,12 @@
     },
     "PublishIceberg": {
       "Type": "Task",
-      "Resource": "arn:aws:states:::glue:startJobRun.sync",
+      "Resource": "arn:aws:states:::lambda:invoke",
       "Arguments": {
-        "JobName": "pm25-iceberg-full-year-publish",
-        "Arguments": {
-          "--BUCKET": "{% $states.input.bucket %}",
-          "--YEAR": "{% $states.input.batch_id %}",
-          "--RUN_ID": "{% $states.input.run_id %}",
-          "--DATABASE": "pm25_weather",
-          "--TABLE": "pm25_weather_iceberg",
-          "--MANIFEST_KEY": "{% $states.input.transform.manifest_key %}"
-        }
+        "FunctionName": "arn:aws:lambda:us-east-1:197957376132:function:publish_iceberg:$LATEST",
+        "Payload": "{% $states.input %}"
       },
-      "Output": "{% $merge([$states.input, {'glue_publish_result': $states.result}]) %}",
+      "Output": "{% $merge([$states.input, {'publish_result': $states.result.Payload}]) %}",
       "Next": "FinalizeIceberg",
       "Catch": [
         {

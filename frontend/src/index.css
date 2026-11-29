@@ -1,0 +1,166 @@
+@import "tailwindcss";
+@import "@fontsource/prompt/400.css";
+@import "@fontsource/prompt/500.css";
+@import "@fontsource/prompt/600.css";
+
+@theme {
+  --color-slate-50: #f3f7ff;
+  --color-slate-100: #eef3ff;
+  --color-slate-200: #e8eefb;
+  --color-slate-600: #6b7a99;
+  --color-slate-950: #1e2a4a;
+  --color-teal-50: #edf2ff;
+  --color-teal-100: #e1e9ff;
+  --color-teal-200: #cddaff;
+  --color-teal-300: #aabfff;
+  --color-teal-700: #405fce;
+  --color-teal-800: #3557cd;
+  --color-teal-900: #30449b;
+  --color-teal-950: #1e2a4a;
+  --radius-xl: 18px;
+  --shadow-sm: 0 4px 20px rgba(79, 124, 255, .08);
+}
+
+@utility dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 26px 28px;
+  margin-bottom: 18px;
+  color: white;
+  background: linear-gradient(120deg, #4f7cff 0%, #8b5cf6 100%);
+  box-shadow: 0 10px 30px rgba(99, 102, 241, .25);
+  &::after {
+    content: "";
+    position: absolute;
+    right: -60px;
+    top: -60px;
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .14);
+    pointer-events: none;
+  }
+  @media (max-width: 480px) { padding: 20px; }
+}
+
+@utility dashboard-surface {
+  @apply min-w-0 rounded-xl bg-white shadow-sm;
+}
+
+@utility dashboard-active {
+  background: linear-gradient(120deg, #4f7cff, #8b5cf6);
+  color: white;
+  box-shadow: 0 3px 10px rgba(99, 102, 241, .35);
+}
+
+@layer base {
+  body {
+    @apply min-h-screen bg-slate-50 text-slate-950 antialiased;
+    font-family: Prompt, "Noto Sans Thai", Tahoma, system-ui, sans-serif;
+    background:
+      radial-gradient(900px 400px at 10% -10%, #dbe7ff 0, transparent 60%),
+      radial-gradient(800px 380px at 100% 0, #efe3ff 0, transparent 55%),
+      #f3f7ff;
+    background-attachment: fixed;
+  }
+
+  :is(a, button, select, summary, input):focus-visible {
+    @apply outline-2 outline-offset-2 outline-teal-700;
+  }
+}
+
+.dashboard-shell { max-width: 1200px; margin-inline: auto; padding: 24px 16px 48px; }
+.dashboard-title { position: relative; z-index: 1; font-size: 1.6rem; font-weight: 600; line-height: 1.55; }
+.dashboard-subtitle { position: relative; z-index: 1; margin-top: 4px; color: rgba(255, 255, 255, .9); font-size: .92rem; line-height: 1.55; }
+.dashboard-filter-bar {
+  @apply dashboard-surface flex flex-wrap items-center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+}
+.dashboard-select {
+  max-width: 100%;
+  border: 1px solid #e8eefb;
+  background: #f8faff;
+  color: #1e2a4a;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: .85rem;
+}
+.dashboard-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: .85rem;
+}
+.dashboard-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; margin-bottom: 16px; }
+.dashboard-kpi {
+  @apply dashboard-surface relative overflow-hidden;
+  padding: 16px 18px;
+  color: #6b7a99;
+  font-size: .8rem;
+  &::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: linear-gradient(var(--kpi-start, #4f7cff), var(--kpi-end, #8b5cf6)); }
+  &:nth-child(2) { --kpi-start: #fb923c; --kpi-end: #f87171; }
+  &:nth-child(3) { --kpi-start: #fbbf24; --kpi-end: #fb923c; }
+  &:nth-child(4) { --kpi-start: #34d399; --kpi-end: #38bdf8; }
+  &:nth-child(5) { --kpi-start: #c084fc; --kpi-end: #f472b6; }
+}
+.dashboard-kpi-value { color: #1e2a4a; font-size: 1.7rem; font-weight: 600; margin: 2px 0; }
+.dashboard-chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px; margin-top: 16px; }
+.dashboard-wide { grid-column: 1 / -1; }
+.dashboard-chart-card { padding: 18px; }
+.dashboard-chart-title { font-size: 1.02rem; font-weight: 600; margin-bottom: 2px; }
+.dashboard-chart-description { color: #6b7a99; font-size: .8rem; margin-bottom: 10px; }
+.dashboard-insight { background: #fff8e6; border: 1px solid #ffd98a; border-radius: 12px; padding: 9px 12px; font-size: .82rem; margin-top: 10px; }
+.dashboard-map-card { --color-slate-600: #526485; }
+:is(.dashboard-page, .data-management) :is(button, summary, a),
+.dashboard-page select,
+.execution-history-filters :is(select, input) { transition: background-color .15s, filter .15s; }
+:is(.dashboard-page, .data-management) :is(button, summary, a):not(:disabled):hover,
+.dashboard-page select:not(:disabled):hover,
+.execution-history-filters select:not(:disabled):hover {
+  cursor: pointer;
+  filter: brightness(.91);
+}
+.execution-history-filters input:not(:disabled):hover { background-color: #eef3ff; }
+.dashboard-select.dashboard-select-emphasized {
+  background-color: #e0e7ff;
+  border-color: #818cf8;
+  color: #312e81;
+  font-weight: 600;
+}
+
+:fullscreen .fullscreen-map { height: calc(100dvh - 8rem); }
+.fullscreen-map.leaflet-container { background-color: #e8eefb; }
+.fullscreen-map path.station-map-district.leaflet-interactive { pointer-events: all; }
+.fullscreen-map .leaflet-province-boundaries-pane,
+.fullscreen-map .leaflet-province-boundaries-pane :is(svg, path) { pointer-events: none; }
+.station-pin {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 3px 10px rgba(30, 42, 74, .3);
+  font-weight: 700;
+  color: #1e2a4a;
+}
+.station-marker-selected .station-pin { border-color: #1e2a4a; }
+.station-marker-label {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: white;
+  color: #0f172a;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
